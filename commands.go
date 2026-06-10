@@ -8,14 +8,11 @@ import (
 func addTask(newTasks []string) error {
 	tasks, err := loadTask()
 	if err != nil {
-		return fmt.Errorf("error occured while adding task")
+		return fmt.Errorf("error occurred while adding task: %w", err)
 	}
 
 	for _, t := range newTasks {
-		id, err := newId(tasks)
-		if err != nil {
-			return fmt.Errorf("failed adding new task: %w", err)
-		}
+		id := newId(tasks) // no error return needed anymore
 		now := time.Now()
 		task := Task{
 			ID:          id,
@@ -25,11 +22,11 @@ func addTask(newTasks []string) error {
 			UpdatedAt:   now,
 		}
 		tasks = append(tasks, task)
-		fmt.Println("Added Task: ", task.ID)
+		fmt.Println("Added Task:", task.ID)
 	}
 
 	if err := saveTasks(tasks); err != nil {
-		return fmt.Errorf("failed saving new tasks")
+		return fmt.Errorf("failed saving new tasks: %w", err)
 	}
 	return nil
 }
@@ -43,7 +40,9 @@ func deleteTask(taskId int) error {
 	for idx, t := range tasks {
 		if t.ID == taskId {
 			tasks = append(tasks[:idx], tasks[idx+1:]...)
-			saveTasks(tasks)
+			if err := saveTasks(tasks); err != nil {
+				return fmt.Errorf("failed to save after delete: %w", err)
+			}
 			return nil
 		}
 	}
@@ -53,46 +52,54 @@ func deleteTask(taskId int) error {
 func markDone(idx int) error {
 	tasks, err := loadTask()
 	if err != nil {
-		return fmt.Errorf("Cound't load task: %w", err)
+		return fmt.Errorf("couldn't load tasks: %w", err)
 	}
 
 	for i, t := range tasks {
 		if t.ID == idx {
 			tasks[i].Status = done
-			saveTasks(tasks)
+			tasks[i].UpdatedAt = time.Now()
+			if err := saveTasks(tasks); err != nil {
+				return fmt.Errorf("failed to save after marking done: %w", err)
+			}
 			return nil
 		}
 	}
-	return fmt.Errorf("Id not found!")
+	return fmt.Errorf("id not found")
 }
 
 func markInProgress(idx int) error {
 	tasks, err := loadTask()
 	if err != nil {
-		return fmt.Errorf("Cound't load task: %w", err)
+		return fmt.Errorf("couldn't load tasks: %w", err)
 	}
 
 	for i, t := range tasks {
 		if t.ID == idx {
 			tasks[i].Status = inprogress
-			saveTasks(tasks)
+			tasks[i].UpdatedAt = time.Now()
+			if err := saveTasks(tasks); err != nil {
+				return fmt.Errorf("failed to save after marking in-progress: %w", err)
+			}
 			return nil
 		}
 	}
-	return fmt.Errorf("Id not found!")
+	return fmt.Errorf("id not found")
 }
 
 func updateTask(idx int, desc string) error {
 	tasks, err := loadTask()
 	if err != nil {
-		return fmt.Errorf("Cound't load task: %w", err)
+		return fmt.Errorf("couldn't load tasks: %w", err)
 	}
 
 	for i, t := range tasks {
 		if t.ID == idx {
 			tasks[i].Description = desc
 			tasks[i].UpdatedAt = time.Now()
-			saveTasks(tasks)
+			if err := saveTasks(tasks); err != nil {
+				return fmt.Errorf("failed to save after update: %w", err)
+			}
 			return nil
 		}
 	}
@@ -117,18 +124,15 @@ func listTasks(status Status) error {
 		if status == "" {
 			fmt.Println("no tasks to list")
 		} else {
-			fmt.Printf("no tasks of %s", status)
+			fmt.Printf("no tasks with status \"%s\"\n", status)
 		}
 		return nil
 	}
 
 	fmt.Printf("\n%-5s  %-12s  %s\n", "ID", "STATUS", "DESCRIPTION")
-	fmt.Println("-----  ------------  ------------------------"  )
+	fmt.Println("-----  ------------  ------------------------")
 
 	for _, t := range filtered {
-		// %-5d = left-align integer in 5 chars wide
-		// %-12s = left-align string in 12 chars wide
-		// This keeps columns aligned regardless of content length
 		fmt.Printf("%-5d  %-12s  %s\n", t.ID, t.Status, t.Description)
 	}
 	fmt.Println()
